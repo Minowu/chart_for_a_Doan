@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, Header
+from fastapi import APIRouter, HTTPException
 from typing import Optional, List
 from datetime import date
 import os
@@ -12,18 +12,8 @@ from ..services.data_processor import data_processor
 
 router = APIRouter(prefix="/api", tags=["AMR"])
 
-async def verify_api_key(x_api_key: str = Header(None)):
-    """Xác thực API key"""
-    expected_key = os.getenv("API_KEY", "your-secret-api-key-here")
-    if x_api_key != expected_key:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-    return x_api_key
-
 @router.post("/amr_data", response_model=AMRDataResponse)
-async def receive_amr_data(
-    amr_data: AMRData,
-    api_key: str = Depends(verify_api_key)
-):
+async def receive_amr_data(amr_data: AMRData):
     """Nhận dữ liệu từ ICS system"""
     try:
         # Lưu dữ liệu vào MongoDB
@@ -49,11 +39,7 @@ async def receive_amr_data(
         raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.get("/amr_summary/{amr_id}/{target_date}", response_model=AMRSummaryResponse)
-async def get_amr_summary(
-    amr_id: str,
-    target_date: date,
-    api_key: str = Depends(verify_api_key)
-):
+async def get_amr_summary(amr_id: str, target_date: date):
     """Lấy dữ liệu tổng hợp cho AMR trong một ngày"""
     try:
         # Kiểm tra xem đã có summary chưa
@@ -81,7 +67,7 @@ async def get_amr_summary(
         raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.get("/amr_list", response_model=APIResponse)
-async def get_amr_list(api_key: str = Depends(verify_api_key)):
+async def get_amr_list():
     """Lấy danh sách tất cả AMR"""
     try:
         amr_list = await amr_service.get_amr_list()
@@ -97,10 +83,7 @@ async def get_amr_list(api_key: str = Depends(verify_api_key)):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.get("/amr_dates/{amr_id}", response_model=APIResponse)
-async def get_amr_dates(
-    amr_id: str,
-    api_key: str = Depends(verify_api_key)
-):
+async def get_amr_dates(amr_id: str):
     """Lấy danh sách ngày có dữ liệu cho AMR"""
     try:
         dates = await amr_service.get_available_dates(amr_id)
@@ -119,10 +102,7 @@ async def get_amr_dates(
         raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.post("/process_daily/{target_date}", response_model=APIResponse)
-async def process_daily_data(
-    target_date: date,
-    api_key: str = Depends(verify_api_key)
-):
+async def process_daily_data(target_date: date):
     """Xử lý dữ liệu cho tất cả AMR trong một ngày"""
     try:
         await data_processor.process_all_amrs_daily(target_date)

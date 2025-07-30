@@ -46,6 +46,8 @@ cd frontend && streamlit run dashboard.py
 - `POST /api/amr_data` - Nhận dữ liệu từ ICS
 - `GET /api/amr_summary/{amr_id}/{date}` - Lấy dữ liệu tổng hợp
 - `GET /api/amr_list` - Danh sách AMR
+- `GET /api/amr_dates/{amr_id}` - Danh sách ngày có dữ liệu
+- `POST /api/process_daily/{date}` - Xử lý dữ liệu batch
 
 ## Cấu trúc dữ liệu
 

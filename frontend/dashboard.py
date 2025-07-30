@@ -17,11 +17,10 @@ st.set_page_config(
 
 # Cấu hình API
 API_BASE_URL = "http://localhost:8000"
-API_KEY = "your-secret-api-key-here"  # Trong production, sử dụng environment variable
 
 def make_api_request(endpoint: str, method: str = "GET", data: Dict = None) -> Dict:
     """Thực hiện request đến API"""
-    headers = {"X-API-Key": API_KEY}
+    headers = {}
     url = f"{API_BASE_URL}{endpoint}"
     
     try:

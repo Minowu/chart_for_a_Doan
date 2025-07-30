@@ -75,7 +75,6 @@ streamlit run dashboard.py
 #### Nhận dữ liệu từ ICS
 ```bash
 curl -X POST "http://localhost:8000/api/amr_data" \
-  -H "X-API-Key: your-secret-api-key-here" \
   -H "Content-Type: application/json" \
   -d '{
     "task_id": "task_001",
@@ -88,14 +87,12 @@ curl -X POST "http://localhost:8000/api/amr_data" \
 
 #### Lấy dữ liệu tổng hợp
 ```bash
-curl -X GET "http://localhost:8000/api/amr_summary/amr_001/2024-01-15" \
-  -H "X-API-Key: your-secret-api-key-here"
+curl -X GET "http://localhost:8000/api/amr_summary/amr_001/2024-01-15"
 ```
 
 #### Lấy danh sách AMR
 ```bash
-curl -X GET "http://localhost:8000/api/amr_list" \
-  -H "X-API-Key: your-secret-api-key-here"
+curl -X GET "http://localhost:8000/api/amr_list"
 ```
 
 ### 2. Dashboard
@@ -140,7 +137,6 @@ python scripts/data_processor.py --mode scheduler
 |------|-------|------------------|
 | MONGODB_URL | URL kết nối MongoDB | mongodb://localhost:27017 |
 | MONGODB_DATABASE | Tên database | amr_analytics |
-| API_KEY | API key cho xác thực | your-secret-api-key-here |
 | API_HOST | Host cho API | 0.0.0.0 |
 | API_PORT | Port cho API | 8000 |
 
@@ -201,18 +197,16 @@ docker-compose restart frontend
 
 ### Production Deployment
 
-1. Thay đổi API key mặc định
-2. Cấu hình HTTPS
-3. Sử dụng reverse proxy (nginx)
-4. Cấu hình firewall
-5. Backup database định kỳ
+1. Cấu hình HTTPS
+2. Sử dụng reverse proxy (nginx)
+3. Cấu hình firewall
+4. Backup database định kỳ
 
 ### API Security
 
-- Sử dụng API key authentication
-- Rate limiting
 - Input validation
 - CORS configuration
+- Rate limiting (tùy chọn)
 
 ## Performance
 

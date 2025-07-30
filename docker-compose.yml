@@ -32,7 +32,6 @@ services:
       - MONGODB_DATABASE=amr_analytics
       - API_HOST=0.0.0.0
       - API_PORT=8000
-      - API_KEY=your-secret-api-key-here
       - LOG_LEVEL=INFO
     depends_on:
       - mongodb
@@ -52,7 +51,6 @@ services:
       - "8501:8501"
     environment:
       - API_BASE_URL=http://backend:8000
-      - API_KEY=your-secret-api-key-here
     depends_on:
       - backend
     networks:
@@ -68,7 +66,6 @@ services:
     environment:
       - MONGODB_URL=mongodb://admin:password123@mongodb:27017
       - MONGODB_DATABASE=amr_analytics
-      - API_KEY=your-secret-api-key-here
     depends_on:
       - mongodb
       - backend
