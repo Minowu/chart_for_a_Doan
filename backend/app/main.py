@@ -38,18 +38,18 @@ async def global_exception_handler(request: Request, exc: Exception):
         }
     )
 
-# # Startup event
-# @app.on_event("startup")
-# async def startup_event():
-#     try:
-#         await db_service.connect()
-#     except Exception as e:
-#         sys.exit(1)
+# Startup event
+@app.on_event("startup")
+async def startup_event():
+    try:
+        await db_service.connect()
+    except Exception as e:
+        sys.exit(1)
 
-# # Shutdown event
-# @app.on_event("shutdown")
-# async def shutdown_event():
-#     await db_service.disconnect()
+# Shutdown event
+@app.on_event("shutdown")
+async def shutdown_event():
+    await db_service.disconnect()
 
 
 # Root endpoint
