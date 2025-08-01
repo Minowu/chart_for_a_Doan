@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import sys
 from .api.activity_api import router as activity_router
+from .api.amr_api import router as amr_router
 from .services.database import db_service
 
 
@@ -14,6 +15,7 @@ app = FastAPI(
     version="1.0.0"
 )
 # Include các routers vào app
+app.include_router(amr_router)
 app.include_router(activity_router)
 # CORS middleware
 app.add_middleware(
