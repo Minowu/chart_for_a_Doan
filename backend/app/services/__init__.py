@@ -1,9 +1,10 @@
 from .database import DatabaseService
 from .amr_service import AMRService
-from .data_processor import DataProcessor
+from activity_service import ActivityService
 
 __all__ = [
     "DatabaseService",
     "AMRService", 
-    "DataProcessor"
+    "DataProcessor",
+    "ActivityService"
 ] 
