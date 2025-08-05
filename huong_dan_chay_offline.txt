@@ -1,0 +1,12 @@
+Chạy trên máy offline :
+
+python -m venv venv
+venv\Scripts\activate
+
+
+cd backend
+pip install --no-index --find-links=packages -r requirements.txt
+
+cd frontend
+npm install --package-lock-only
+npm install --offline

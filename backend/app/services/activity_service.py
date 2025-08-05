@@ -73,7 +73,7 @@ class ActivityService:
                         "end_time": end_time.isoformat()
                     }
                 })
-
+                print(item)
             return formatted
 
         except Exception as e:

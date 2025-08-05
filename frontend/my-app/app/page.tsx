@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -20,7 +20,17 @@ import {
   YAxis,
   CartesianGrid,
 } from "recharts"
-import { BotIcon as Robot, Clock, Filter, Calendar, Search, AlertCircle } from "lucide-react"
+import { BotIcon as Robot, Clock, Filter, Calendar, Search, AlertCircle, RotateCw } from "lucide-react"
+
+const API_BASE_URL = "http://127.0.0.1:8001"
+
+// LocalStorage keys
+const STORAGE_KEYS = {
+  SELECTED_AMR: "amr-dashboard-selected-amr",
+  DATE_TIME_FILTER: "amr-dashboard-datetime-filter",
+  ACTIVE_TAB: "amr-dashboard-active-tab",
+  AUTO_REFRESH_INTERVAL: "amr-dashboard-auto-refresh-interval", // New storage key
+}
 
 // API Response Types
 interface AMRListResponse {
@@ -65,17 +75,50 @@ interface DateTimeFilter {
   toTime: string
 }
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884D8", "#82CA9D"]
+// Helper functions for localStorage
+interface LocalStorageValue {
+  value: string | number | DateTimeFilter
+}
+
+const saveToLocalStorage = (key: string, value: LocalStorageValue["value"]) => {
+  try {
+    if (typeof window !== "undefined") {
+      localStorage.setItem(key, JSON.stringify(value))
+    }
+  } catch (error) {
+    console.warn("Failed to save to localStorage:", error)
+  }
+}
+
+const loadFromLocalStorage = <T extends LocalStorageValue["value"]>(key: string, defaultValue: T): T => {
+  try {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(key)
+      return saved ? JSON.parse(saved) : defaultValue
+    }
+  } catch (error) {
+    console.warn("Failed to load from localStorage:", error)
+  }
+  return defaultValue
+}
+
+const getDefaultDateTimeFilter = (): DateTimeFilter => ({
+  fromDate: new Date().toISOString().split("T")[0],
+  toDate: new Date().toISOString().split("T")[0],
+  fromTime: "00:00",
+  toTime: "23:59",
+})
 
 export default function AMRDashboard() {
   const [amrList, setAmrList] = useState<string[]>([])
-  const [selectedAMR, setSelectedAMR] = useState<string>("all")
-  const [dateTimeFilter, setDateTimeFilter] = useState<DateTimeFilter>({
-    fromDate: new Date().toISOString().split("T")[0],
-    toDate: new Date().toISOString().split("T")[0],
-    fromTime: "00:00",
-    toTime: "23:59",
-  })
+  const [selectedAMR, setSelectedAMR] = useState<string>(loadFromLocalStorage(STORAGE_KEYS.SELECTED_AMR, "all"))
+  const [dateTimeFilter, setDateTimeFilter] = useState<DateTimeFilter>(
+    loadFromLocalStorage(STORAGE_KEYS.DATE_TIME_FILTER, getDefaultDateTimeFilter()),
+  )
+  const [activeTab, setActiveTab] = useState<string>(loadFromLocalStorage(STORAGE_KEYS.ACTIVE_TAB, "movement"))
+  const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(
+    loadFromLocalStorage(STORAGE_KEYS.AUTO_REFRESH_INTERVAL, 0), // 0 means off
+  )
   const [amrData, setAmrData] = useState<AMRData[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>("")
@@ -84,10 +127,27 @@ export default function AMRDashboard() {
     timeError?: string
   }>({})
 
+  // Save filters to localStorage whenever they change
+  useEffect(() => {
+    saveToLocalStorage(STORAGE_KEYS.SELECTED_AMR, selectedAMR)
+  }, [selectedAMR])
+
+  useEffect(() => {
+    saveToLocalStorage(STORAGE_KEYS.DATE_TIME_FILTER, dateTimeFilter)
+  }, [dateTimeFilter])
+
+  useEffect(() => {
+    saveToLocalStorage(STORAGE_KEYS.ACTIVE_TAB, activeTab)
+  }, [activeTab])
+
+  useEffect(() => {
+    saveToLocalStorage(STORAGE_KEYS.AUTO_REFRESH_INTERVAL, autoRefreshInterval)
+  }, [autoRefreshInterval])
+
   // Fetch AMR List
   const fetchAMRList = async (): Promise<string[]> => {
     try {
-      const response = await fetch("http://127.0.0.1:8000/api/amr_list")
+      const response = await fetch(`${API_BASE_URL}/api/amr_list`)
       const data: AMRListResponse = await response.json()
 
       if (data.success) {
@@ -109,7 +169,7 @@ export default function AMRDashboard() {
       const endTime = `${dateTimeFilter.toDate} ${dateTimeFilter.toTime}:00`
       const amrIdsParam = amrIds.join(",")
 
-      const url = `http://127.0.0.1:8000/api/amrs/total-duration?start_time=${encodeURIComponent(startTime)}&end_time=${encodeURIComponent(endTime)}&amr_ids=${encodeURIComponent(amrIdsParam)}`
+      const url = `${API_BASE_URL}/api/amrs/total-duration?start_time=${encodeURIComponent(startTime)}&end_time=${encodeURIComponent(endTime)}&amr_ids=${encodeURIComponent(amrIdsParam)}`
 
       const response = await fetch(url)
       const data: AMRDurationResponse = await response.json()
@@ -185,7 +245,7 @@ export default function AMRDashboard() {
     return Object.keys(errors).length === 0
   }
 
-  const handleSearch = async () => {
+  const handleSearch = useCallback(async () => {
     if (!validateDateTime()) {
       return
     }
@@ -199,14 +259,7 @@ export default function AMRDashboard() {
     setError("")
 
     try {
-      let amrIds: string[]
-
-      if (selectedAMR === "all") {
-        amrIds = amrList
-      } else {
-        amrIds = [selectedAMR]
-      }
-
+      const amrIds = selectedAMR === "all" ? amrList : [selectedAMR]
       const data = await fetchAMRData(amrIds, dateTimeFilter)
       setAmrData(data)
     } catch (error) {
@@ -215,7 +268,21 @@ export default function AMRDashboard() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [validateDateTime, amrList, selectedAMR, dateTimeFilter]) // Added missing dependencies
+
+  // Auto-refresh effect
+  useEffect(() => {
+    let intervalId: NodeJS.Timeout | null = null
+    if (autoRefreshInterval > 0) {
+      intervalId = setInterval(handleSearch, autoRefreshInterval * 1000)
+    }
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId)
+      }
+    }
+  }, [autoRefreshInterval, selectedAMR, dateTimeFilter, amrList, handleSearch]) // Added handleSearch
 
   useEffect(() => {
     if (amrList.length > 0) {
@@ -225,17 +292,8 @@ export default function AMRDashboard() {
 
   const preparePieData = (data: AMRData) => [
     { name: "Có hàng", value: data.withLoad, color: "#0088FE" },
-    { name: "Không hàng", value: data.withoutLoad, color: "#FF6B6B" }, // Đổi từ "#00C49F" thành "#FF6B6B"
+    { name: "Không hàng", value: data.withoutLoad, color: "#FF6B6B" },
   ]
-
-  const prepareAggregatedPieData = (dataList: AMRData[]) => {
-    const totalWithLoad = dataList.reduce((sum, item) => sum + item.withLoad, 0)
-    const totalWithoutLoad = dataList.reduce((sum, item) => sum + item.withoutLoad, 0)
-    return [
-      { name: "Có hàng", value: totalWithLoad, color: "#0088FE" },
-      { name: "Không hàng", value: totalWithoutLoad, color: "#FF6B6B" }, // Đổi từ "#00C49F" thành "#FF6B6B"
-    ]
-  }
 
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60)
@@ -253,8 +311,8 @@ export default function AMRDashboard() {
     setValidationErrors({})
   }
 
-  const preparePieDataForGrid = (data: AMRData, robotIndex: number) => [
-    { name: "Có hàng", value: data.withLoad, color: COLORS[robotIndex % COLORS.length] },
+  const preparePieDataForGrid = (data: AMRData) => [
+    { name: "Có hàng", value: data.withLoad, color: "#0088FE" },
     { name: "Không hàng", value: data.withoutLoad, color: "#FF6B6B" },
   ]
 
@@ -264,8 +322,8 @@ export default function AMRDashboard() {
         {/* Header */}
         <div className="text-center space-y-2">
           <h1 className="text-2xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-bold text-slate-800 flex items-center justify-center gap-3">
-            <Robot className="h-6 w-6 lg:h-10 lg:w-10 xl:h-12 xl:w-12 2xl:h-16 2xl:w-16 text-blue-600" />
-            Bảng hiệu suất AMR
+            <Robot className="h-5 w-5 sm:h-6 sm:w-6 md:h-8 md:w-8 lg:h-10 lg:w-10 xl:h-12 xl:w-12 2xl:h-16 2xl:w-16 text-blue-600" />
+            Bảng điều khiển AMR
           </h1>
           <p className="text-slate-600 text-base lg:text-lg xl:text-xl 2xl:text-2xl">
             Theo dõi hoạt động và hiệu suất robot tự động
@@ -294,7 +352,7 @@ export default function AMRDashboard() {
             {/* Date and Time Range */}
             <div className="space-y-4">
               <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
+                <Calendar className="h-4 w-4 lg:h-6 lg:w-6" />
                 Khoảng thời gian
               </Label>
 
@@ -316,7 +374,7 @@ export default function AMRDashboard() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-4 items-end">
                 <div className="space-y-2">
                   <Label className="text-xs text-slate-600">Chọn Robot AMR</Label>
                   <Select value={selectedAMR} onValueChange={setSelectedAMR} disabled={loading || amrList.length === 0}>
@@ -385,21 +443,56 @@ export default function AMRDashboard() {
                     {loading ? "Đang tìm..." : "Tìm kiếm"}
                   </Button>
                 </div>
+
+                {/* Manual Refresh Button */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-slate-600 opacity-0">Làm mới</Label>
+                  <Button
+                    onClick={handleSearch}
+                    className="w-full h-10 xl:h-12 bg-transparent"
+                    variant="outline"
+                    disabled={loading || Object.keys(validationErrors).length > 0 || amrList.length === 0}
+                  >
+                    <RotateCw className="h-4 w-4 mr-2" />
+                    Làm mới
+                  </Button>
+                </div>
+
+                {/* Auto Refresh Interval */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-slate-600">Tự động làm mới</Label>
+                  <Select
+                    value={String(autoRefreshInterval)}
+                    onValueChange={(value) => setAutoRefreshInterval(Number(value))}
+                  >
+                    <SelectTrigger className="h-10 text-sm xl:h-12 xl:text-base">
+                      <SelectValue placeholder="Tắt" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">Tắt</SelectItem>
+                      <SelectItem value="15">15 giây</SelectItem>
+                      <SelectItem value="30">30 giây</SelectItem>
+                      <SelectItem value="60">1 phút</SelectItem>
+                      <SelectItem value="300">5 phút</SelectItem>
+                      <SelectItem value="600">10 phút</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Main Content */}
-        <Tabs defaultValue="movement" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 h-14 text-base lg:text-lg">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-2 h-12 sm:h-14 text-sm sm:text-base lg:text-lg">
             <TabsTrigger value="movement" className="flex items-center gap-2">
               <Robot className="h-4 w-4 lg:h-5 lg:w-5" />
-              Tỉ lệ thời gian di chuyển
+              Thời gian di chuyển
             </TabsTrigger>
             <TabsTrigger value="operation" className="flex items-center gap-2">
               <Clock className="h-4 w-4 lg:h-5 lg:w-5" />
-              Tổng thời gian hoạt động
+              Thời gian hoạt động
             </TabsTrigger>
           </TabsList>
 
@@ -434,30 +527,27 @@ export default function AMRDashboard() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {amrData.slice(0, 6).map((robot, index) => (
+                <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                  {amrData.map((robot) => (
                     <Card key={robot.id} className="shadow-lg">
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-lg lg:text-xl text-center">{robot.name}</CardTitle>
-                        <CardDescription className="text-center">
-                          Tổng: {formatTime(robot.totalOperationTime)}
-                        </CardDescription>
-                      </CardHeader>
                       <CardContent>
-                        <div className="h-48 lg:h-64 xl:h-72 2xl:h-80">
+                        <div className="h-48 sm:h-56 md:h-64 lg:h-72 xl:h-80 2xl:h-80">
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                               <Pie
-                                data={preparePieDataForGrid(robot, index)}
+                                data={preparePieDataForGrid(robot)}
                                 cx="50%"
                                 cy="50%"
                                 outerRadius={80}
                                 fill="#8884d8"
                                 dataKey="value"
-                                label={({ value, percent }) => `${formatTime(value)} (${(percent * 100).toFixed(1)}%)`}
+                                label={({ value, percent }) => {
+                                  const pct = ((percent ?? 0) * 100).toFixed(1)
+                                  return `${formatTime(value ?? 0)} (${pct}%)`
+                                }}
                                 labelLine={false}
                               >
-                                {preparePieDataForGrid(robot, index).map((entry, entryIndex) => (
+                                {preparePieDataForGrid(robot).map((entry, entryIndex) => (
                                   <Cell key={`cell-${entryIndex}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -479,6 +569,8 @@ export default function AMRDashboard() {
                     Thời gian di chuyển - {amrData[0]?.name}
                   </CardTitle>
                   <CardDescription className="text-center text-lg">
+                    Tỉ lệ thời gian di chuyển có hàng và không hàng
+                    <br />
                     <span className="text-sm text-slate-500">
                       Tổng thời gian: {formatTime(amrData[0]?.totalOperationTime || 0)}
                     </span>
@@ -490,7 +582,7 @@ export default function AMRDashboard() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-[400px] lg:h-[500px] xl:h-[600px] 2xl:h-[700px]">
+                  <div className="h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px] xl:h-[700px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
@@ -500,7 +592,11 @@ export default function AMRDashboard() {
                           outerRadius={200}
                           fill="#8884d8"
                           dataKey="value"
-                          label={({ value, percent }) => `${formatTime(value)} (${(percent * 100).toFixed(1)}%)`}
+                          label={({ value, percent }) => {
+                            const safeValue = value ?? 0; // Đảm bảo không undefined
+                            const pct = ((percent ?? 0) * 100).toFixed(1);
+                            return `${formatTime(safeValue)} (${pct}%)`;
+                          }}
                           labelLine={false}
                         >
                           {preparePieData(amrData[0]).map((entry, index) => (
@@ -538,42 +634,60 @@ export default function AMRDashboard() {
                 </CardContent>
               </Card>
             ) : (
-              <Card className="shadow-lg">
-                <CardHeader>
-                  <CardTitle className="text-xl lg:text-2xl">Thời gian tổng hoạt động</CardTitle>
-                  <CardDescription>
-                    {selectedAMR === "all" ? "Tất cả robot AMR" : `Robot ${selectedAMR}`}
-                    <br />
-                    <span className="text-sm text-slate-500">
-                      Từ {dateTimeFilter.fromDate} {dateTimeFilter.fromTime} đến {dateTimeFilter.toDate}{" "}
-                      {dateTimeFilter.toTime}
-                    </span>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-80 lg:h-96">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={amrData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis
-                          dataKey="name"
-                          tick={{ fontSize: 12 }}
-                          interval={0}
-                          angle={-45}
-                          textAnchor="end"
-                          height={80}
-                        />
-                        <YAxis tick={{ fontSize: 12 }} tickFormatter={(value) => `${Math.floor(value / 60)}h`} />
-                        <Tooltip
-                          formatter={(value: number) => [formatTime(value), "Thời gian hoạt động"]}
-                          labelFormatter={(label) => `Robot: ${label}`}
-                        />
-                        <Bar dataKey="totalOperationTime" fill="#8884d8" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="space-y-6">
+                {/* Chia AMR data thành chunks của 7 */}
+                {Array.from({ length: Math.ceil(amrData.length / 7) }, (_, chunkIndex) => {
+                  const startIndex = chunkIndex * 7
+                  const endIndex = Math.min(startIndex + 7, amrData.length)
+                  const chunkData = amrData.slice(startIndex, endIndex)
+
+                  return (
+                    <Card key={chunkIndex} className="shadow-lg">
+                      <CardHeader>
+                        <CardTitle className="text-xl lg:text-2xl">
+                          Thời gian tổng hoạt động {chunkIndex > 0 ? `(Nhóm ${chunkIndex + 1})` : ""}
+                        </CardTitle>
+                        <CardDescription>
+                          {selectedAMR === "all" ? "Tất cả robot AMR" : `Robot ${selectedAMR}`}
+                          <br />
+                          <span className="text-sm text-slate-500">
+                            Từ {dateTimeFilter.fromDate} {dateTimeFilter.fromTime} đến {dateTimeFilter.toDate}{" "}
+                            {dateTimeFilter.toTime}
+                          </span>
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="h-64 sm:h-72 md:h-80 lg:h-96">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              data={chunkData}
+                              margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                              barCategoryGap="20%"
+                              maxBarSize={80}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis
+                                dataKey="name"
+                                tick={{ fontSize: 12 }}
+                                interval={0}
+                                angle={-45}
+                                textAnchor="end"
+                                height={80}
+                              />
+                              <YAxis tick={{ fontSize: 12 }} tickFormatter={(value) => `${Math.floor(value / 60)}h`} />
+                              <Tooltip
+                                formatter={(value: number) => [formatTime(value), "Thời gian hoạt động"]}
+                                labelFormatter={(label) => `Robot: ${label}`}
+                              />
+                              <Bar dataKey="totalOperationTime" fill="#8884d8" radius={[4, 4, 0, 0]} maxBarSize={80} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
             )}
           </TabsContent>
         </Tabs>

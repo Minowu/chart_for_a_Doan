@@ -6,8 +6,10 @@ import sys
 from .api.activity_api import router as activity_router
 from .api.amr_api import router as amr_router
 from .services.database import db_service
+from dotenv import load_dotenv
 
 
+load_dotenv()
 # Tạo FastAPI app
 app = FastAPI(
     title="AMR Analytics API",
@@ -60,16 +62,3 @@ async def root():
         "version": "1.0.0",
         "docs": "/docs"
     }
-
-if __name__ == "__main__":
-    import uvicorn
-    
-    host = os.getenv("API_HOST")
-    port = int(os.getenv("API_PORT"))
-    
-    uvicorn.run(
-        "app.main:app",
-        host=host,
-        port=port,
-        reload=True
-    )

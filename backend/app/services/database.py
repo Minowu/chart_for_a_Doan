@@ -15,8 +15,8 @@ class DatabaseService:
         """Kết nối đến MongoDB"""
         try:
             # Get env variables with default values
-            mongodb_url = "mongodb+srv://cong:123@cluster0.odgdrrk.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0"
-            database_name = "test"
+            mongodb_url = os.getenv("MONGODB_URL")
+            database_name = os.getenv("MONGODB_DATABASE")
             
             self.client = AsyncIOMotorClient(mongodb_url)
             self.database = self.client[database_name]
