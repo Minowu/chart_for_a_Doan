@@ -1,12 +1,36 @@
-Chạy trên máy offline :
+CHAY TREN MAY KHONG CO MANG:
 
 python -m venv venv
 venv\Scripts\activate
 
+=== CAC BUOC CAI DAT ===
 
-cd backend
-pip install --no-index --find-links=packages -r requirements.txt
+1. GIAI NEN PACKAGE:
+   - Giai nen file .zip da nhan
+   - Mo Command Prompt trong thu muc giai nen
 
-cd frontend
-npm install --package-lock-only
-npm install --offline
+2. CAI DAT PYTHON PACKAGES:
+   cd backend
+   pip install --no-index --find-links=packages -r requirements.txt
+
+3. CAI DAT NODE.JS PACKAGES (neu co):
+   cd frontend/my-app
+   npm install --package-lock-only
+   npm install --offline
+
+=== CAC BUOC CHAY HE THONG ===
+
+1. CHAY BACKEND:
+   - Chay file run_backend.bat
+   - Hoac: cd backend && python -m uvicorn app.main:app --reload
+
+2. CHAY FRONTEND:
+   - Chay file run_frontend.bat  
+   - Hoac: cd frontend/my-app && npm run dev
+
+=== KIEM TRA HE THONG ===
+
+- Backend: http://localhost:8001
+- Frontend: http://localhost:3333
+- API docs: http://localhost:8000/docs
+
